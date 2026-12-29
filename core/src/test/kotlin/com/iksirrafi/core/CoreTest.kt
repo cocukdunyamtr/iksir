@@ -27,7 +27,7 @@ class RulesTest {
 
     @Test fun fullBottleRejects() = assertEquals(0, Rules.pourCount(board("1,0001"), 0, 1))
 
-    @Test fun groupMustFit() = assertEquals(0, Rules.pourCount(board("0111,221"), 0, 1))
+    @Test fun partialPourFillsFreeSpace() = assertEquals(1, Rules.pourCount(board("0111,221"), 0, 1))
 
     @Test fun emptySourceAndSameBottleRejected() {
         assertEquals(0, Rules.pourCount(board("-,11"), 0, 1))
@@ -37,6 +37,7 @@ class RulesTest {
 
     @Test fun solvedDetection() {
         assertTrue(Rules.isSolved(board("0000,111,-")))
+        assertFalse(Rules.isSolved(board("00,00,-")))
         assertFalse(Rules.isSolved(board("0001,111,-")))
     }
 
@@ -116,7 +117,7 @@ class LevelTest {
             val level = LevelRepository.load(n)
             assertFalse("seviye $n baştan çözülmüş", Rules.isSolved(level.tubes))
             val units = level.tubes.flatten().groupingBy { it }.eachCount()
-            assertTrue("seviye $n birim sayısı", units.values.all { it % Rules.CAPACITY == 0 || n == 1 })
+            assertTrue("seviye $n birim sayısı", units.values.all { it == Rules.CAPACITY })
             assertTrue("seviye $n çözülemedi", replay(level).isSolved)
         }
     }
@@ -143,5 +144,61 @@ class GeometryTest {
         val tilted = BottleGeometry.rotate(square, 40f, Point(5f, 5f))
         val y = BottleGeometry.levelFor(tilted, 30f)
         assertEquals(30f, BottleGeometry.areaBelow(tilted, y), 0.1f)
+    }
+}
+
+class FeatureTest {
+    @Test fun mysteryRevealsTopGroups() {
+        val start = Session(Level(8, Rules.decode("0122,1001,-"), 5))
+        assertEquals(listOf(2, 3, 0), start.hidden)
+        val moved = start.pour(0, 2)!!
+        assertEquals(listOf(1, 3, 0), moved.hidden)
+        assertEquals(listOf(0, 0, 0), Session(Level(9, start.level.tubes, 5)).hidden)
+    }
+
+    @Test fun dailyIsDeterministicSolvableAndTracksStreak() {
+        for (day in 20_800L..20_860L) {
+            val level = LevelRepository.load(-day.toInt())
+            assertEquals(level, LevelRepository.load(-day.toInt()))
+            assertTrue(replay(level).isSolved)
+        }
+        val (one, first) = Progress().complete(-100, 10, 10)
+        assertEquals(60, first.coins)
+        val (two, _) = one.complete(-101, 10, 10)
+        assertEquals(2, two.dailyStreak)
+        assertEquals(0, two.complete(-101, 10, 10).second.coins)
+        assertEquals(0, two.currentStreak(103))
+        assertEquals(1, two.unlocked)
+    }
+
+    @Test fun giftCycleAndSingleClaimPerDay() {
+        val (day1, gift) = Progress().claimGift(500)!!
+        assertEquals(Progress.DAILY_GIFTS[0], gift)
+        assertNull(day1.claimGift(500))
+        assertNull(day1.claimGift(499))
+        assertEquals(2, day1.nextGiftIndex(501))
+        assertEquals(1, day1.nextGiftIndex(503))
+    }
+
+    @Test fun chestAfterFiveNewLevels() {
+        var progress = Progress()
+        var last = false
+        for (n in 1..5) progress = progress.complete(n, 5, 5).also { last = it.second.chestEarned }.first
+        assertTrue(last)
+        val (opened, gift) = progress.openChest(kotlin.random.Random(1))!!
+        assertEquals(progress.coins + gift.coins, opened.coins)
+        assertNull(opened.openChest(kotlin.random.Random(1)))
+    }
+
+    @Test fun shopAndAchievements() {
+        assertNull(Progress(coins = 10).choose(Theme.SPACE))
+        val bought = Progress(coins = 1000).choose(BottleStyle.FLASK)!!
+        assertEquals(500, bought.coins)
+        assertEquals(500, bought.choose(BottleStyle.CLASSIC)!!.choose(BottleStyle.FLASK)!!.coins)
+        val solved = Progress().complete(1, 1, 1).first
+        val claimed = solved.claim(Achievement.FIRST_SOLVE)!!
+        assertNull(claimed.claim(Achievement.FIRST_SOLVE))
+        val full = claimed.copy(themes = setOf(Theme.NIGHT, Theme.OCEAN), theme = Theme.OCEAN, giftDay = 5)
+        assertEquals(full, Progress.decode(full.encode()))
     }
 }

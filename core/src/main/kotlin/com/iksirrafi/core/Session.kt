@@ -10,6 +10,27 @@ data class Session(
         if (extraBottle) level.tubes + listOf(emptyList<Int>()) else level.tubes,
     ) { board, move -> Rules.apply(board, move) }
 
+    val isDaily: Boolean get() = level.number < 0
+
+    val isMystery: Boolean
+        get() = if (isDaily) Progression.isDailyMystery(-level.number.toLong()) else Progression.isMystery(level.number)
+
+    /**
+     * Her şişenin altında hâlâ gizli kalan birim sayısı. Üste çıkan renk grubu
+     * açılır. Geçmişten hesaplandığı için ayrıca kaydedilmez.
+     */
+    val hidden: List<Int> by lazy {
+        if (!isMystery) return@lazy List(tubes.size) { 0 }
+        var board = if (extraBottle) level.tubes + listOf(emptyList<Int>()) else level.tubes
+        val result = board.map { it.size - Rules.topGroup(it) }.toMutableList()
+        for (move in history) {
+            board = Rules.apply(board, move)
+            val source = board[move.from]
+            result[move.from] = minOf(result[move.from], source.size - Rules.topGroup(source))
+        }
+        result
+    }
+
     val moves: Int get() = history.size
     val isSolved: Boolean get() = Rules.isSolved(tubes)
     val canUndo: Boolean get() = history.isNotEmpty()

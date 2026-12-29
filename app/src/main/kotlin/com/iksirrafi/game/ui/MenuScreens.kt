@@ -7,15 +7,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,19 +19,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.iksirrafi.core.Achievement
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -76,11 +75,23 @@ fun MenuScreen(model: GameViewModel, progress: Progress) {
     )
     val savedLevel = remember(progress.session) { model.savedLevel }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Box(Modifier.align(Alignment.TopEnd).padding(16.dp)) { CoinPill(progress.coins) }
+        Row(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val today = model.today
+            RoundButton(Icons.Rounded.CardGiftcard, strings.gift, progress.canClaimGift(today)) { model.openGifts() }
+            RoundButton(Icons.Rounded.EmojiEvents, strings.achievements, Achievement.entries.any { progress.canClaim(it) }) {
+                model.show(Screen.ACHIEVEMENTS)
+            }
+            Spacer(Modifier.weight(1f))
+            CoinPill(progress.coins)
+        }
         Column(
             Modifier
                 .align(Alignment.Center)
-                .padding(top = 56.dp)
+                .padding(top = 76.dp)
                 .verticalScroll(rememberScrollState())
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
@@ -106,12 +117,39 @@ fun MenuScreen(model: GameViewModel, progress: Progress) {
                 icon = Icons.Rounded.PlayArrow, height = 68.dp, fontSize = 22,
             )
             savedLevel?.let {
-                GameButton("${strings.resume} • ${strings.level} $it", { model.continueGame() }, wide, BlueButton)
+                val name = if (it < 0) strings.daily else "${strings.level} $it"
+                GameButton("${strings.resume} • $name", { model.continueGame() }, wide, BlueButton)
+            }
+            val today = model.today
+            val dailyDone = progress.dailyDay >= today
+            GameButton(
+                "${strings.daily}${if (dailyDone) " ✓" else ""} • ${strings.streak} ${progress.currentStreak(today)}",
+                { model.playDaily() }, wide, GoldButton, Icons.Rounded.LocalFireDepartment, 58.dp,
+            )
+            if (progress.chestsReady > 0) {
+                GameButton("${strings.openChest} (${progress.chestsReady})", { model.openChestScreen() }, wide, PinkButton, Icons.Rounded.CardGiftcard)
             }
             GameButton(strings.levels, { model.show(Screen.LEVELS) }, wide, GlassButton, Icons.Rounded.GridView)
+            GameButton(strings.shop, { model.show(Screen.SHOP) }, wide, GlassButton, Icons.Rounded.Storefront)
             GameButton(strings.stats, { model.show(Screen.STATS) }, wide, GlassButton, Icons.Rounded.BarChart)
             GameButton(strings.settings, { model.show(Screen.SETTINGS) }, wide, GlassButton, Icons.Rounded.Settings)
         }
+    }
+}
+
+/** Bildirim noktalı yuvarlak düğme. */
+@Composable
+private fun RoundButton(icon: ImageVector, label: String, badge: Boolean, onClick: () -> Unit) {
+    Box {
+        Box(
+            Modifier
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(GlassButton))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = Gold, modifier = Modifier.size(28.dp)) }
+        if (badge) Box(Modifier.align(Alignment.TopEnd).size(14.dp).clip(CircleShape).background(Color(0xFFFF3B5C)))
     }
 }
 
@@ -132,60 +170,6 @@ private fun Logo(pulse: Float) {
             drawRect(Color.White.copy(alpha = 0.35f), Offset(x + w * 0.25f, y), Size(w * 0.5f, 18.dp.toPx()))
             drawRoundRect(Gold, Offset(x + w * 0.2f, y - 4.dp.toPx()), Size(w * 0.6f, 9.dp.toPx()), CornerRadius(4.dp.toPx()))
             drawRoundRect(Color.White.copy(alpha = 0.6f), Offset(x + 6.dp.toPx(), y + 30.dp.toPx()), Size(4.dp.toPx(), body * 0.5f), CornerRadius(4.dp.toPx()))
-        }
-    }
-}
-
-@Composable
-fun LevelsScreen(model: GameViewModel, progress: Progress) {
-    val strings = LocalStrings.current
-    val state = rememberLazyGridState(initialFirstVisibleItemIndex = maxOf(0, progress.unlocked - 9))
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        ScreenHeader(strings.levels, { model.back() }) { CoinPill(progress.coins) }
-        LazyVerticalGrid(
-            GridCells.Fixed(4),
-            state = state,
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(progress.unlocked + 24) { index ->
-                val level = index + 1
-                val open = level <= progress.unlocked
-                val stars = progress.stars[level]
-                val current = level == progress.unlocked
-                val shape = RoundedCornerShape(20.dp)
-                val colors = when {
-                    current -> PinkButton
-                    stars != null -> BlueButton
-                    else -> GlassButton
-                }
-                val description = "${strings.level} $level" + if (open) "" else ", ${strings.locked}"
-                Column(
-                    Modifier
-                        .aspectRatio(1f)
-                        .graphicsLayer { alpha = if (open) 1f else 0.5f }
-                        .clip(shape)
-                        .background(Brush.verticalGradient(colors))
-                        .border(if (current) 3.dp else 1.dp, if (current) Gold else Color.White.copy(alpha = 0.25f), shape)
-                        .semantics { contentDescription = description }
-                        .clickable(enabled = open) { model.play(level) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text("$level", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    if (!open) Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    else Row {
-                        repeat(3) { i ->
-                            Icon(
-                                Icons.Rounded.Star, null,
-                                tint = if (i < (stars ?: 0)) Gold else Color.White.copy(alpha = 0.25f),
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.iksirrafi.core.AdPolicy
 import com.iksirrafi.core.Booster
+import com.iksirrafi.core.Gift
 import com.iksirrafi.core.LevelRepository
 import com.iksirrafi.core.Move
 import com.iksirrafi.core.Progress
@@ -22,15 +23,20 @@ import com.iksirrafi.game.ads.NoAds
 import com.iksirrafi.game.audio.Feedback
 import com.iksirrafi.game.audio.Sfx
 import com.iksirrafi.game.data.ProgressStore
+import java.time.LocalDate
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { MENU, GAME, LEVELS, SETTINGS, STATS }
+enum class Screen { MENU, GAME, LEVELS, SETTINGS, STATS, SHOP, ACHIEVEMENTS }
 
-data class Pour(val id: Int, val before: List<Tube>, val move: Move)
+data class Pour(val id: Int, val before: List<Tube>, val hiddenBefore: List<Int>, val move: Move)
+
+/** Bir şişede patlayan efekt. [count] 0 ise gizli renk açıldı, değilse tamamlanan şişe sayısı. */
+data class Burst(val id: Int, val index: Int, val count: Int)
 
 data class Shake(val id: Int, val index: Int)
 
@@ -64,6 +70,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var notice by mutableStateOf<Notice?>(null)
         private set
+
+    var burst by mutableStateOf<Burst?>(null)
+        private set
+    var celebrating by mutableStateOf(false)
+        private set
+    var showGifts by mutableStateOf(false)
+        private set
+    var showChest by mutableStateOf(false)
+        private set
+    var chestGift by mutableStateOf<Gift?>(null)
+        private set
+
+    /** Yerel takvim günü. */
+    val today: Long get() = LocalDate.now().toEpochDay()
 
     private var settingsReturn = Screen.MENU
     private var animationId = 0
@@ -104,6 +124,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun back() {
         when {
+            showChest -> closeChest()
+            showGifts -> closeGifts()
             screen == Screen.GAME && reward != null -> show(Screen.MENU)
             screen == Screen.GAME -> setPause(!paused)
             screen == Screen.SETTINGS -> show(settingsReturn)
@@ -129,6 +151,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         shake = null
         hint = null
         notice = null
+        burst = null
+        celebrating = false
     }
 
     // Seviyeler
@@ -143,7 +167,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun play(level: Int) {
         val current = progress ?: return
-        if (level > current.unlocked) return
+        if (level == 0 || level > current.unlocked) return
         val saved = savedSession()
         if (saved?.level?.number == level) {
             enter(saved)
@@ -166,6 +190,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session = next
         screen = Screen.GAME
         persist(next)
+        teach()
+    }
+
+    fun playDaily() = play(-today.toInt())
+
+    /** İlk iki seviyede doğru hamle ücretsiz gösterilir. */
+    private fun teach() {
+        val current = session ?: return
+        if (current.level.number !in 1..2 || current.isSolved) return
+        hint = (Solver.solve(current.tubes) as? SolveResult.Solved)?.moves?.firstOrNull()
     }
 
     private fun persist(value: Session) {
@@ -214,7 +248,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         selected = null
         hint = null
         session = next
-        pour = Pour(++animationId, before.tubes, move)
+        pour = Pour(++animationId, before.tubes, before.hidden, move)
         feedback.play(Sfx.POUR)
         // Sonuç animasyondan önce kaydedilir; uygulama kapansa da kaybolmaz.
         if (next.isSolved) {
@@ -233,22 +267,85 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val current = session ?: return
         pour = null
         val target = finished.move.to
+        val source = finished.move.from
         if (Rules.isComplete(current.tubes[target])) {
-            feedback.play(Sfx.SUCCESS)
+            val done = current.tubes.count { Rules.isComplete(it) }
+            burst = Burst(++animationId, target, done)
+            feedback.play(Sfx.SUCCESS, (0.9f + 0.08f * done).coerceAtMost(1.6f))
+            feedback.play(Sfx.FIREWORK)
             feedback.vibrate()
+        } else if (current.hidden.getOrElse(source) { 0 } < finished.hiddenBefore.getOrElse(source) { 0 }) {
+            burst = Burst(++animationId, source, 0)
+            feedback.play(Sfx.REVEAL)
         }
         if (pendingReward != null) {
+            celebrating = true
             viewModelScope.launch {
-                delay(550)
+                delay(1500)
                 val earned = pendingReward ?: return@launch
                 pendingReward = null
+                celebrating = false
                 reward = earned
                 feedback.play(Sfx.WIN)
                 feedback.vibrate(120)
             }
         } else if (Rules.legalMoves(current.tubes).isEmpty()) {
             notice = Notice.DEAD_END
+        } else {
+            teach()
         }
+    }
+
+    // Ödüller ve mağaza
+
+    fun openGifts() {
+        click()
+        showGifts = true
+    }
+
+    fun closeGifts() {
+        click()
+        showGifts = false
+    }
+
+    fun claimGift() {
+        val (next, _) = progress?.claimGift(today) ?: return
+        update(next)
+        feedback.play(Sfx.CHEST)
+        feedback.vibrate(60)
+    }
+
+    fun openChestScreen() {
+        if ((progress?.chestsReady ?: 0) <= 0) return
+        click()
+        chestGift = null
+        showChest = true
+    }
+
+    fun openChest() {
+        if (chestGift != null) return
+        val (next, gift) = progress?.openChest(Random.Default) ?: return
+        chestGift = gift
+        update(next)
+        feedback.play(Sfx.CHEST)
+        feedback.vibrate(150)
+    }
+
+    fun closeChest() {
+        click()
+        showChest = false
+        chestGift = null
+    }
+
+    /** Satın alma, seçme ve ödül toplama: başarısızsa uyarı sesi çalar. */
+    fun purchase(change: (Progress) -> Progress?) {
+        val next = progress?.let(change)
+        if (next == null) {
+            feedback.play(Sfx.INVALID)
+            return
+        }
+        update(next)
+        feedback.play(Sfx.SUCCESS)
     }
 
     // Güçlendiriciler
@@ -325,6 +422,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun nextLevel() {
         val number = session?.level?.number ?: return
+        if (number < 0) {
+            show(Screen.MENU)
+            return
+        }
         if (AdPolicy.shouldShowInterstitial(number, completedSinceAd)) {
             completedSinceAd = 0
             ads.showInterstitial { play(number + 1) }
@@ -344,6 +445,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun resetProgress() {
         val current = progress ?: return
         session = null
+        showGifts = false
+        showChest = false
         leaveBoard()
         update(current.reset())
         click()

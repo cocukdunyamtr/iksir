@@ -13,6 +13,7 @@ import com.iksirrafi.game.R
 enum class Sfx(val res: Int) {
     SELECT(R.raw.select), CLICK(R.raw.click), POUR(R.raw.pour),
     SUCCESS(R.raw.success), INVALID(R.raw.invalid), WIN(R.raw.win),
+    REVEAL(R.raw.reveal), CHEST(R.raw.chest), FIREWORK(R.raw.firework),
 }
 
 /** Ses efektleri, müzik ve titreşim. */
@@ -34,8 +35,8 @@ class Feedback(private val context: Context) {
             updateMusic()
         }
 
-    fun play(sfx: Sfx) {
-        if (soundEnabled) ids[sfx]?.let { pool.play(it, 1f, 1f, 1, 0, 1f) }
+    fun play(sfx: Sfx, rate: Float = 1f) {
+        if (soundEnabled) ids[sfx]?.let { pool.play(it, 1f, 1f, 1, 0, rate) }
     }
 
     fun vibrate(milliseconds: Long = 30) {

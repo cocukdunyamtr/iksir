@@ -17,6 +17,13 @@ class Strings(
     val completedLevels: String, val totalStars: String, val totalPuzzles: String, val totalMoves: String,
     val boostersUsed: String, val perfect: String, val bottle: String, val empty: String, val locked: String,
     val colorNames: List<String>,
+    val daily: String, val gift: String, val claim: String, val claimed: String, val close: String,
+    val shop: String, val achievements: String, val bottles: String, val themes: String, val boosters: String,
+    val selected: String, val use: String, val chest: String, val openChest: String, val tapChest: String,
+    val mystery: String, val tight: String, val day: String, val streak: String, val hidden: String,
+    val praise: List<String>,
+    val styleNames: List<String>, val themeNames: List<String>,
+    val achievementNames: List<String>,
     val difficulty: (Difficulty) -> String,
     val notice: (Notice) -> String,
     val tutorial: (Int) -> String?,
@@ -37,6 +44,17 @@ private val Turkish = Strings(
     totalMoves = "Bitirilen oyunlardaki hamle", boostersUsed = "Kullanılan güçlendirici",
     perfect = "Üç yıldızlı seviye", bottle = "Şişe", empty = "boş", locked = "kilitli",
     colorNames = listOf("kırmızı", "mavi", "sarı", "yeşil", "mor", "turuncu", "pembe", "camgöbeği", "kahverengi", "gri"),
+    daily = "Günlük Bulmaca", gift = "Günlük Hediye", claim = "Al", claimed = "Alındı", close = "Kapat",
+    shop = "Mağaza", achievements = "Başarımlar", bottles = "Şişeler", themes = "Temalar", boosters = "Güçlendiriciler",
+    selected = "Seçili", use = "Kullan", chest = "Sandık", openChest = "SANDIĞI AÇ", tapChest = "Açmak için sandığa dokun",
+    mystery = "Gizemli", tight = "Dar Raf", day = "Gün", streak = "Seri", hidden = "gizli",
+    praise = listOf("Güzel!", "Harika!", "Süper!", "Muhteşem!", "Efsane!"),
+    styleNames = listOf("Klasik", "Tüp", "İksir Balonu", "Kristal"),
+    themeNames = listOf("Gece", "Okyanus", "Gün Batımı", "Orman", "Uzay"),
+    achievementNames = listOf(
+        "İlk karışım", "25 seviye bitir", "100 seviye bitir", "10 seviyede üç yıldız", "50 seviyede üç yıldız",
+        "150 yıldız topla", "İlk günlük bulmaca", "7 günlük seri", "5 sandık aç", "5 gizemli seviye çöz",
+    ),
     difficulty = {
         when (it) {
             Difficulty.TUTORIAL -> "Öğretici"
@@ -60,7 +78,7 @@ private val Turkish = Strings(
         when (it) {
             1 -> "Bir şişeye dokun, sonra sıvıyı dökeceğin şişeye dokun."
             2 -> "Sıvı yalnızca boş şişeye ya da aynı renkteki sıvının üstüne dökülür."
-            3 -> "Her şişede tek renk kalınca seviye tamamlanır."
+            3 -> "Her rengi tek şişede toplayınca seviye tamamlanır."
             4 -> "Hata mı yaptın? Geri Al düğmesini kullan."
             5 -> "Takılırsan İpucu sana bir hamle gösterir."
             else -> null
@@ -83,6 +101,17 @@ private val English = Strings(
     totalMoves = "Moves in finished games", boostersUsed = "Boosters used",
     perfect = "Three-star levels", bottle = "Bottle", empty = "empty", locked = "locked",
     colorNames = listOf("red", "blue", "yellow", "green", "purple", "orange", "pink", "cyan", "brown", "gray"),
+    daily = "Daily Puzzle", gift = "Daily Gift", claim = "Claim", claimed = "Claimed", close = "Close",
+    shop = "Shop", achievements = "Achievements", bottles = "Bottles", themes = "Themes", boosters = "Boosters",
+    selected = "Selected", use = "Use", chest = "Chest", openChest = "OPEN CHEST", tapChest = "Tap the chest to open",
+    mystery = "Mystery", tight = "Tight Shelf", day = "Day", streak = "Streak", hidden = "hidden",
+    praise = listOf("Nice!", "Great!", "Super!", "Amazing!", "Legendary!"),
+    styleNames = listOf("Classic", "Tube", "Potion Flask", "Crystal"),
+    themeNames = listOf("Night", "Ocean", "Sunset", "Forest", "Space"),
+    achievementNames = listOf(
+        "First mix", "Clear 25 levels", "Clear 100 levels", "Three stars on 10 levels", "Three stars on 50 levels",
+        "Collect 150 stars", "First daily puzzle", "7 day streak", "Open 5 chests", "Solve 5 mystery levels",
+    ),
     difficulty = { it.name.lowercase().replaceFirstChar { c -> c.uppercaseChar() } },
     notice = {
         when (it) {
@@ -97,7 +126,7 @@ private val English = Strings(
         when (it) {
             1 -> "Tap a bottle, then tap the bottle to pour into."
             2 -> "Pour only into an empty bottle or onto the same color."
-            3 -> "The level ends when every bottle holds a single color."
+            3 -> "Gather each color into one bottle to finish."
             4 -> "Made a mistake? Use Undo."
             5 -> "Stuck? Hint shows you a move."
             else -> null

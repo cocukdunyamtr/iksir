@@ -11,8 +11,18 @@ android {
         applicationId = "com.iksirrafi.game"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
+    }
+    // Yalnızca test APK'ları: sabit imza, güncellemede kayıtların korunmasını sağlar.
+    // Play Store için ayrı ve gizli bir anahtar oluşturun.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("test-signing.jks")
+            storePassword = "iksirtest"
+            keyAlias = "test"
+            keyPassword = "iksirtest"
+        }
     }
     buildTypes {
         release {

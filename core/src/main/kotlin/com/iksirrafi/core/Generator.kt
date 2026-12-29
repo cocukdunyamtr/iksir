@@ -28,12 +28,22 @@ object Generator {
 /** 1-100 arası hazır seviyeler; sonrası seviye numarasından belirlenimli olarak üretilir. */
 object LevelRepository {
     fun load(number: Int): Level {
+        if (number < 0) return daily(-number.toLong())
         require(number >= 1)
         if (number <= PredefinedLevels.data.size) {
             val (encoded, par) = PredefinedLevels.data[number - 1].split(":")
             return Level(number, Rules.decode(encoded), par.toInt())
         }
         return procedural(number)
+    }
+
+    private fun daily(epochDay: Long): Level {
+        val random = Random(epochDay * 104_729L + 5)
+        var spec = Progression.dailySpec(epochDay)
+        while (true) {
+            Generator.generate(-epochDay.toInt(), spec, random, attempts = 40)?.let { return it }
+            spec = LevelSpec(maxOf(4, spec.colors - 1), 2)
+        }
     }
 
     private fun procedural(number: Int): Level {

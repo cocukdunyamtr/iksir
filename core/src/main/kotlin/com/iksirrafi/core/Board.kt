@@ -9,11 +9,11 @@ object Rules {
     const val CAPACITY = 4
     const val MAX_COLORS = 10
 
-    /** true yapılırsa, sığdığı kadarı dökülür (kısmi dökme). Varsayılan: grubun tamamı sığmalı. */
-    const val ALLOW_PARTIAL_POUR = false
+    /** Üstteki renk grubunun sığdığı kadarı dökülür. */
+    const val ALLOW_PARTIAL_POUR = true
 
-    /** true yapılırsa, seviye bitmesi için her rengin tek şişede toplanması da gerekir. */
-    const val REQUIRE_MERGED_COLORS = false
+    /** Seviye bitmesi için her rengin tek şişede toplanması gerekir. */
+    const val REQUIRE_MERGED_COLORS = true
 
     fun topGroup(tube: Tube): Int {
         if (tube.isEmpty()) return 0

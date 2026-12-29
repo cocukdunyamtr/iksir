@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -62,6 +64,8 @@ fun CompleteOverlay(model: GameViewModel, progress: Progress, reward: Reward) {
     Box(Modifier.fillMaxSize()) {
         Overlay {
             Text(strings.won, color = Gold, fontSize = 30.sp, fontWeight = FontWeight.Black)
+            Box(contentAlignment = Alignment.Center) {
+            LightRays(Modifier.size(260.dp, 110.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 repeat(3) { i ->
                     val size = if (i == 1) 92.dp else 70.dp
@@ -77,6 +81,7 @@ fun CompleteOverlay(model: GameViewModel, progress: Progress, reward: Reward) {
                         )
                     }
                 }
+            }
             }
             Text("${strings.moves}: ${reward.moves}", color = Color.White, fontSize = 18.sp)
             Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
@@ -100,7 +105,26 @@ fun CompleteOverlay(model: GameViewModel, progress: Progress, reward: Reward) {
             }
             CoinPill(progress.coins)
             val width = Modifier.fillMaxWidth()
-            GameButton(strings.next, { model.nextLevel() }, width, icon = Icons.Rounded.PlayArrow, height = 60.dp, fontSize = 19)
+            val daily = model.session?.isDaily == true
+            if (daily) {
+                Text("${strings.streak}: ${progress.dailyStreak}", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Black)
+            } else {
+                // Sandığa ne kadar kaldığı.
+                val steps = if (progress.chestsReady > 0 && progress.chestSteps == 0) Progress.CHEST_EVERY else progress.chestSteps
+                Text("${strings.chest} $steps/${Progress.CHEST_EVERY}", color = Soft, fontSize = 13.sp)
+                LinearProgressIndicator(
+                    progress = { steps / Progress.CHEST_EVERY.toFloat() },
+                    modifier = width.height(10.dp),
+                    color = Gold,
+                    trackColor = Color.White.copy(alpha = 0.16f),
+                )
+            }
+            if (progress.chestsReady > 0) {
+                GameButton(strings.openChest, { model.openChestScreen() }, width, GoldButton, Icons.Rounded.CardGiftcard, 60.dp, 19)
+            }
+            if (!daily) {
+                GameButton(strings.next, { model.nextLevel() }, width, icon = Icons.Rounded.PlayArrow, height = 60.dp, fontSize = 19)
+            }
             GameButton(strings.replay, { model.replay() }, width, BlueButton, Icons.Rounded.Refresh)
             GameButton(strings.mainMenu, { model.show(Screen.MENU) }, width, GlassButton, Icons.Rounded.Home)
         }
@@ -109,7 +133,7 @@ fun CompleteOverlay(model: GameViewModel, progress: Progress, reward: Reward) {
 }
 
 @Composable
-private fun Confetti(key: Any) {
+fun Confetti(key: Any) {
     val time = remember(key) { Animatable(0f) }
     LaunchedEffect(key) { time.animateTo(1f, tween(3200, easing = LinearEasing)) }
     Canvas(Modifier.fillMaxSize()) {

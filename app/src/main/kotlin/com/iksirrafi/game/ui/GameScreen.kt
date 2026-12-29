@@ -2,6 +2,7 @@ package com.iksirrafi.game.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,7 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -63,6 +67,8 @@ import com.iksirrafi.core.Progression
 import com.iksirrafi.core.Rules
 import com.iksirrafi.game.GameViewModel
 import com.iksirrafi.game.Screen
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun GameScreen(model: GameViewModel, progress: Progress) {
@@ -72,8 +78,6 @@ fun GameScreen(model: GameViewModel, progress: Progress) {
     val colors = session.level.tubes.sumOf { it.size } / Rules.CAPACITY
     val done = session.tubes.count { Rules.isComplete(it) }
     val bar by animateFloatAsState((done / colors.coerceAtLeast(1).toFloat()).coerceAtMost(1f), label = "progress")
-    val entrance = remember(level) { Animatable(0f) }
-    LaunchedEffect(level) { entrance.animateTo(1f, tween(450)) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -82,8 +86,14 @@ fun GameScreen(model: GameViewModel, progress: Progress) {
                     Icon(Icons.Rounded.Pause, strings.pause, tint = Color.White)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${strings.level} $level", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(strings.difficulty(Progression.difficulty(level)), color = Soft, fontSize = 13.sp)
+                    Text(if (session.isDaily) strings.daily else "${strings.level} $level", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    val kind = when {
+                        session.isMystery -> "?  ${strings.mystery}"
+                        !session.isDaily && Progression.isTight(level) -> "!  ${strings.tight}"
+                        session.isDaily -> "${strings.streak}: ${progress.currentStreak(model.today)}"
+                        else -> strings.difficulty(Progression.difficulty(level))
+                    }
+                    Text(kind, color = if (session.isMystery) Gold else Soft, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 CoinPill(progress.coins)
             }
@@ -96,24 +106,25 @@ fun GameScreen(model: GameViewModel, progress: Progress) {
             Text("${strings.sorted} $done/$colors  •  ${strings.moves} ${session.moves}", color = Soft, fontSize = 13.sp)
             strings.tutorial(level)?.let { Banner(it) }
 
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             BottleBoard(
                 tubes = session.tubes,
                 selected = model.selected,
                 pour = model.pour,
                 shake = model.shake,
                 hint = model.hint,
+                hidden = session.hidden,
                 symbols = progress.symbols,
+                style = progress.style,
+                burst = model.burst,
+                celebrating = model.celebrating,
+                level = level,
                 onTap = model::tap,
                 onPourFinished = model::pourFinished,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .graphicsLayer {
-                        alpha = entrance.value
-                        translationX = (1 - entrance.value) * size.width * 0.5f
-                    },
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
             )
+            model.burst?.takeIf { it.count > 0 }?.let { Praise(it.id, strings.praise[minOf(it.count, strings.praise.size) - 1]) }
+            }
 
             model.notice?.let { Banner(strings.notice(it)) }
             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -136,6 +147,31 @@ fun GameScreen(model: GameViewModel, progress: Progress) {
         }
 
         model.reward?.let { CompleteOverlay(model, progress, it) }
+    }
+}
+
+/** Ekranda büyüyüp süzülerek kaybolan övgü yazısı. */
+@Composable
+private fun Praise(id: Int, text: String) {
+    val time = remember(id) { Animatable(0f) }
+    LaunchedEffect(id) { time.animateTo(1f, tween(1200, easing = LinearEasing)) }
+    val t = time.value
+    if (t < 1f) {
+        Text(
+            text,
+            style = TextStyle(
+                brush = Brush.verticalGradient(listOf(Color(0xFFFFF1A8), Color(0xFFFF9F2E))),
+                fontSize = 44.sp, fontWeight = FontWeight.Black,
+                shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 6f), 12f),
+            ),
+            modifier = Modifier.padding(top = 8.dp).graphicsLayer {
+                val grow = (t * 5f).coerceAtMost(1f)
+                scaleX = 0.4f + 0.6f * grow + 0.15f * sin(grow * PI.toFloat())
+                scaleY = scaleX
+                alpha = ((1f - t) * 3f).coerceAtMost(1f)
+                translationY = -t * 60f
+            },
+        )
     }
 }
 
